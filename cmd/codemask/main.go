@@ -31,7 +31,7 @@ Usage:
 Flags:
   -format json|text   output format (default json)
   -context N          unchanged lines kept around each change (default 3, -1 for none)
-  -max-lines N        cap on masked lines across all files (default 400, -1 for none)
+  -max-lines N        cap on masked lines, shared across files (default 400, -1 for none)
 
 Examples:
   git diff -U1000000 main | codemask

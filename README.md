@@ -88,7 +88,7 @@ file in the diff. That's what makes masking exact: see
 |------|---------|---------|
 | `-format` | `json` | `json` for programs, `text` for people |
 | `-context` | `3` | Unchanged lines kept around each change; `-1` for none |
-| `-max-lines` | `400` | Cap on masked lines across all files; `-1` for none |
+| `-max-lines` | `400` | Cap on masked lines across all files, shared evenly between them; `-1` for none |
 
 ### From Go
 

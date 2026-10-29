@@ -332,7 +332,8 @@ func TestContextAndBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f := res.Files[0]; !f.Truncated || len(f.Hunks) != 0 || !res.Summary.Truncated {
+	if f := res.Files[0]; !f.Truncated || len(f.Hunks) != 1 || f.Hunks[0].Header != "@@ -0,0 +1,5 @@" ||
+		len(f.Hunks[0].Lines) != 5 || !res.Summary.Truncated {
 		t.Errorf("budget: got %+v", f)
 	}
 
@@ -354,6 +355,54 @@ func TestContextAndBudget(t *testing.T) {
 	h := res.Files[0].Hunks
 	if len(h) != 1 || h[0].Header != "@@ -9,5 +9,5 @@" || len(h[0].Lines) != 6 {
 		t.Errorf("context: got %+v", h)
+	}
+}
+
+func TestBudgetShared(t *testing.T) {
+	var big, small strings.Builder
+	for i := range 100 {
+		fmt.Fprintf(&big, "b%d := %d\n", i, i)
+	}
+	for i := range 4 {
+		fmt.Fprintf(&small, "s%d := %d\n", i, i)
+	}
+	// The big file comes first, so spending the budget in file order would
+	// leave nothing for the small one.
+	diff := append(addedFile("a.go", big.String()), addedFile("b.go", small.String())...)
+	res, err := Mask(diff, Options{MaxLines: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := res.Files[0], res.Files[1]
+	if !a.Truncated || len(a.Hunks) != 1 || a.Hunks[0].Header != "@@ -0,0 +1,6 @@" {
+		t.Errorf("big file: got %+v", a)
+	}
+	if b.Truncated || len(b.Hunks) != 1 || len(b.Hunks[0].Lines) != 4 {
+		t.Errorf("small file: got %+v", b)
+	}
+	if !res.Summary.Truncated {
+		t.Error("summary not truncated")
+	}
+}
+
+func TestBudgetDropsContextOnlyCut(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("--- a/a.go\n+++ b/a.go\n@@ -1,8 +1,8 @@\n")
+	for i := range 8 {
+		if i == 5 {
+			fmt.Fprintf(&b, "-x%d := 0\n+x%d := 1\n", i, i)
+			continue
+		}
+		fmt.Fprintf(&b, " x%d := %d\n", i, i)
+	}
+	// Three lines of context come before the change, so a three-line cut
+	// would be context alone.
+	res, err := Mask([]byte(b.String()), Options{MaxLines: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := res.Files[0]; !f.Truncated || len(f.Hunks) != 0 {
+		t.Errorf("got %+v", f)
 	}
 }
 

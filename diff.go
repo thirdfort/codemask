@@ -177,11 +177,11 @@ func countOr1(s string) int {
 	return atoi(s)
 }
 
-// buildHunks keeps the changed lines and ctx lines either side of them, and
-// writes fresh headers. The input's own section headings are dropped: they are
-// source lines (a function signature, or a variable holding a string) that were
-// never lexed.
-func buildHunks(lines []outLine, ctx int) []Hunk {
+// hunkSpans keeps the changed lines and ctx lines either side of them, one run
+// of lines per hunk, for makeHunk to give a fresh header. The input's own
+// section headings are dropped: they are source lines (a function signature, or
+// a variable holding a string) that were never lexed.
+func hunkSpans(lines []outLine, ctx int) [][]outLine {
 	keep := make([]bool, len(lines))
 	for i, l := range lines {
 		if l.op == ' ' {
@@ -191,7 +191,7 @@ func buildHunks(lines []outLine, ctx int) []Hunk {
 			keep[j] = true
 		}
 	}
-	var hunks []Hunk
+	var spans [][]outLine
 	for i := 0; i < len(lines); {
 		if !keep[i] {
 			i++
@@ -201,10 +201,10 @@ func buildHunks(lines []outLine, ctx int) []Hunk {
 		for j < len(lines) && keep[j] {
 			j++
 		}
-		hunks = append(hunks, makeHunk(lines[i:j]))
+		spans = append(spans, lines[i:j])
 		i = j
 	}
-	return hunks
+	return spans
 }
 
 func makeHunk(lines []outLine) Hunk {

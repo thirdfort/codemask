@@ -13,6 +13,8 @@
 package codemask
 
 import (
+	"slices"
+	"sort"
 	"strings"
 )
 
@@ -43,8 +45,10 @@ type Options struct {
 	// Context is how many unchanged lines to keep around each change.
 	// 0 means the default of 3. Use -1 for none.
 	Context int
-	// MaxLines caps the masked lines emitted across all files. Files past the
-	// cap keep their counts and are marked truncated.
+	// MaxLines caps the masked lines emitted across all files. The cap is
+	// shared out evenly, so one large file cannot leave the others with
+	// nothing: a file needing less than its share gives the rest back, and a
+	// file needing more keeps its first lines and is marked truncated.
 	// 0 means the default of 400. Use -1 for no cap.
 	MaxLines int
 }
@@ -128,8 +132,16 @@ func Mask(diff []byte, opts Options) (*Result, error) {
 	}
 
 	res := &Result{Files: make([]File, 0, len(files))}
+	spans := make([][][]outLine, 0, len(files))
 	for _, fd := range files {
-		f := maskFile(fd, ctx, &budget)
+		f, s := maskFile(fd, ctx)
+		res.Files = append(res.Files, f)
+		spans = append(spans, s)
+	}
+	if budget >= 0 {
+		spend(res.Files, spans, budget)
+	}
+	for _, f := range res.Files {
 		res.Summary.Files++
 		res.Summary.Added += f.Added
 		res.Summary.Removed += f.Removed
@@ -141,12 +153,58 @@ func Mask(diff []byte, opts Options) (*Result, error) {
 		if f.Truncated {
 			res.Summary.Truncated = true
 		}
-		res.Files = append(res.Files, f)
 	}
 	return res, nil
 }
 
-func maskFile(fd *fileDiff, ctx int, budget *int) File {
+// spend cuts the masked files down to the line budget. Each file's share is
+// an equal part of what the smaller files leave, so a file is cut only when
+// it needs more than every file still sharing.
+func spend(files []File, spans [][][]outLine, budget int) {
+	need := make([]int, len(files))
+	order := make([]int, 0, len(files))
+	for i, f := range files {
+		for _, h := range f.Hunks {
+			need[i] += len(h.Lines)
+		}
+		if need[i] > 0 {
+			order = append(order, i)
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool { return need[order[a]] < need[order[b]] })
+	for k, i := range order {
+		allot := min(need[i], budget/(len(order)-k))
+		budget -= allot
+		if allot < need[i] {
+			files[i].Hunks = cutHunks(spans[i], allot)
+			files[i].Truncated = true
+		}
+	}
+}
+
+// cutHunks keeps a file's first n lines, cutting the hunk they end in. A cut
+// that keeps only context lines is dropped: it says nothing about the change.
+func cutHunks(spans [][]outLine, n int) []Hunk {
+	var hunks []Hunk
+	for _, s := range spans {
+		if len(s) > n {
+			s = s[:n]
+			if !slices.ContainsFunc(s, func(l outLine) bool { return l.op != ' ' }) {
+				break
+			}
+		}
+		if len(s) == 0 {
+			break
+		}
+		hunks = append(hunks, makeHunk(s))
+		n -= len(s)
+	}
+	return hunks
+}
+
+// maskFile masks one file, returning with it the lexed lines of each of its
+// hunks, from which spend rebuilds any hunk it cuts.
+func maskFile(fd *fileDiff, ctx int) (File, [][]outLine) {
 	path := fd.path()
 	f := File{
 		Path:   redactPath(path),
@@ -168,7 +226,7 @@ func maskFile(fd *fileDiff, ctx int, budget *int) File {
 	}
 	if fd.binary {
 		f.Mode = ModeBinary
-		return f
+		return f, nil
 	}
 
 	lang := detectLanguage(path)
@@ -178,39 +236,32 @@ func maskFile(fd *fileDiff, ctx int, budget *int) File {
 	}
 	if reason != "" {
 		f.Mode, f.Reason = ModeCounts, reason
-		return f
+		return f, nil
 	}
 	f.Language = lang.name
 
 	lines, facts, reason := lexFile(fd, lang)
 	if reason != "" {
 		f.Mode, f.Reason = ModeCounts, reason
-		return f
+		return f, nil
 	}
 	f.Facts = facts
-	hunks := buildHunks(lines, ctx)
+	spans := hunkSpans(lines, ctx)
+	hunks := make([]Hunk, len(spans))
+	for i, s := range spans {
+		hunks[i] = makeHunk(s)
+	}
 	for _, h := range hunks {
 		for _, l := range h.Lines {
 			if piiPattern.MatchString(l) {
 				f.Mode, f.Reason = ModeCounts, ReasonPII
-				return f
+				return f, nil
 			}
 		}
 	}
 
-	f.Mode = ModeMasked
-	for _, h := range hunks {
-		if *budget >= 0 && len(h.Lines) > *budget {
-			f.Truncated = true
-			*budget = 0
-			break
-		}
-		if *budget >= 0 {
-			*budget -= len(h.Lines)
-		}
-		f.Hunks = append(f.Hunks, h)
-	}
-	return f
+	f.Mode, f.Hunks = ModeMasked, hunks
+	return f, spans
 }
 
 // outLine is one lexed diff line with the positions needed to rebuild headers.
