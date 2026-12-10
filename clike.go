@@ -369,8 +369,10 @@ func swiftRawDelim(rest string) *strDelim {
 	esc := `\` + h
 	switch {
 	case strings.HasPrefix(after, `"""`):
-		return &strDelim{open: h + `"""`, close: `"""` + h, multiline: true,
-			interp: []string{esc + "("}, interpParen: true, escapePrefix: esc}
+		return &strDelim{
+			open: h + `"""`, close: `"""` + h, multiline: true,
+			interp: []string{esc + "("}, interpParen: true, escapePrefix: esc,
+		}
 	case strings.HasPrefix(after, `"`):
 		return &strDelim{open: h + `"`, close: `"` + h, interp: []string{esc + "("}, interpParen: true, escapePrefix: esc}
 	case strings.HasPrefix(after, "/"):
