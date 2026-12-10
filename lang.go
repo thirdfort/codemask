@@ -75,9 +75,10 @@ var jsonConfig = &langConfig{strings: []strDelim{dq}}
 var goModConfig = &langConfig{lineComments: slashes, strings: []strDelim{dq}}
 
 var javaConfig = &langConfig{
-	lineComments:  slashes,
-	blockComments: cBlock,
-	strings:       []strDelim{{open: `"""`, close: `"""`, escape: true, multiline: true}, dq, sq},
+	lineComments:   slashes,
+	blockComments:  cBlock,
+	strings:        []strDelim{{open: `"""`, close: `"""`, escape: true, multiline: true}, dq, sq},
+	unicodeEscapes: true,
 }
 
 // backtick is Kotlin's and Swift's quoted identifier, as in fun `returns the
@@ -96,28 +97,24 @@ var kotlinConfig = &langConfig{
 }
 
 // swiftConfig covers Swift's interpolation, \(x), which ends at its ), and its
-// raw strings, #"…"# and ##"…"##, whose interpolation is \#(x). A regex
-// literal, /…/ or #/…/#, is masked as a literal.
+// raw strings, #"…"#, ##"…"## and so on, whose interpolation is \#(x) and
+// escapes \#". A regex literal, /…/ or #/…/#, is masked as a literal.
 var swiftConfig = &langConfig{
 	lineComments:  slashes,
 	blockComments: cBlock,
 	strings: []strDelim{
-		{open: `##"""`, close: `"""##`, multiline: true, interp: []string{`\##(`}, interpParen: true},
-		{open: `#"""`, close: `"""#`, multiline: true, interp: []string{`\#(`}, interpParen: true},
 		{open: `"""`, close: `"""`, escape: true, multiline: true, interp: []string{`\(`}, interpParen: true},
-		{open: `##"`, close: `"##`, interp: []string{`\##(`}, interpParen: true},
-		{open: `#"`, close: `"#`, interp: []string{`\#(`}, interpParen: true},
 		{open: `"`, close: `"`, escape: true, interp: []string{`\(`}, interpParen: true},
-		{open: `#/`, close: `/#`},
 		backtick,
 	},
 	jsRegex:        true,
 	nestedComments: true,
+	swiftRaw:       true,
 }
 
 // objcConfig is Objective-C, and C, whose headers share .h: @"…" is a string
 // after the @.
-var objcConfig = &langConfig{lineComments: slashes, blockComments: cBlock, strings: []strDelim{dq, sq}}
+var objcConfig = &langConfig{lineComments: slashes, blockComments: cBlock, strings: []strDelim{dq, sq}, spliceLines: true}
 
 func clikeLang(name string, cfg *langConfig, stateless bool) *language {
 	return &language{name: name, stateless: stateless, newLexer: func() lexer { return newClike(cfg) }}

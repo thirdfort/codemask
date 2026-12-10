@@ -15,6 +15,9 @@ type strDelim struct {
 	// interpParen: embedded code ends at its unmatched ), as Swift's \(x)
 	// does, not at its unmatched }.
 	interpParen bool
+	// escapePrefix escapes the character after it, as \# does in Swift's
+	// #"…"#, where a lone backslash is literal.
+	escapePrefix string
 }
 
 // langConfig describes a language in the C family: anything whose literals and
@@ -31,7 +34,21 @@ type langConfig struct {
 	// nestedComments: a block comment may hold others, as in Swift and Kotlin,
 	// and ends only when every one it opened has closed.
 	nestedComments bool
+	// swiftRaw: Swift's raw strings and regexes, #"…"#, ##"""…"""##, #/…/#,
+	// whose delimiters take any number of #.
+	swiftRaw bool
+	// unicodeEscapes: Java, which turns \uXXXX into its character before
+	// reading strings and comments, so \u0022 is a quote. A file with one
+	// that is a delimiter is not lexed.
+	unicodeEscapes bool
+	// spliceLines: C, where a backslash at the end of a line joins the next to
+	// it, so a // comment ending in one goes on to the next line.
+	spliceLines bool
 }
+
+// unicodeDelim is a Java \u escape of a character that starts or ends a
+// literal or comment, or ends a line.
+var unicodeDelim = regexp.MustCompile(`\\u+(?i:0022|0027|002f|002a|005c|000a|000d)`)
 
 type frameKind uint8
 
@@ -67,6 +84,7 @@ type clike struct {
 	heredocMarker string
 	heredocNext   string
 	labels        bool // this line opens an HCL block and its labels have not ended
+	commentCont   bool // a // comment ended in a backslash, which splices this line onto it
 	b             lineBuilder
 	p             pending
 }
@@ -122,6 +140,16 @@ func (l *clike) lex(line string) lexedLine {
 	l.b = lineBuilder{}
 	l.cont = false
 	l.labels = l.cfg.blockLabels && len(l.stack) == 1 && hclBlockLine.MatchString(line)
+	if l.cfg.unicodeEscapes && unicodeDelim.MatchString(line) {
+		l.dirty = true
+	}
+	if l.commentCont {
+		l.commentCont = strings.HasSuffix(line, `\`)
+		if line != "" {
+			l.b.mask(segComment, phComment, line)
+		}
+		return l.b.done()
+	}
 	if l.heredocMarker != "" {
 		switch {
 		case strings.TrimSpace(line) == l.heredocMarker:
@@ -245,6 +273,9 @@ func (l *clike) comment(line string, i int) (int, bool) {
 			l.p.add(rest)
 			return len(line), true
 		}
+		if l.cfg.spliceLines && strings.HasSuffix(line, `\`) {
+			l.commentCont = true
+		}
 		body := rest[len(m):]
 		ws := leadingSpace(body)
 		l.b.delim(m + ws)
@@ -285,6 +316,11 @@ var (
 func (l *clike) special(line string, i int) (int, bool) {
 	c, rest := line[i], line[i:]
 	switch {
+	case l.cfg.swiftRaw && c == '#':
+		if d := swiftRawDelim(rest); d != nil {
+			l.openString(d)
+			return i + len(d.open), true
+		}
 	case l.cfg.dollarQuote && c == '$':
 		if m := dollarTag.FindString(rest); m != "" {
 			l.openString(&strDelim{open: m, close: m, multiline: true})
@@ -320,6 +356,27 @@ func (l *clike) special(line string, i int) (int, bool) {
 		return i + 1, true
 	}
 	return i, false
+}
+
+// swiftRawDelim is the raw string or regex rest opens with, whatever its
+// number of #, or nil.
+func swiftRawDelim(rest string) *strDelim {
+	n := 0
+	for n < len(rest) && rest[n] == '#' {
+		n++
+	}
+	h, after := rest[:n], rest[n:]
+	esc := `\` + h
+	switch {
+	case strings.HasPrefix(after, `"""`):
+		return &strDelim{open: h + `"""`, close: `"""` + h, multiline: true,
+			interp: []string{esc + "("}, interpParen: true, escapePrefix: esc}
+	case strings.HasPrefix(after, `"`):
+		return &strDelim{open: h + `"`, close: `"` + h, interp: []string{esc + "("}, interpParen: true, escapePrefix: esc}
+	case strings.HasPrefix(after, "/"):
+		return &strDelim{open: h + "/", close: "/" + h, multiline: true, escapePrefix: `\`}
+	}
+	return nil
 }
 
 func (l *clike) openString(d *strDelim) {
@@ -360,6 +417,10 @@ func (l *clike) str(line string, i int) int {
 			l.p.add(line[i : j+len(op)])
 			l.push(frame{kind: fCode, interp: !d.interpParen, interpP: d.interpParen})
 			return j + len(op)
+		}
+		if d.escapePrefix != "" && strings.HasPrefix(line[j:], d.escapePrefix) {
+			j = min(j+len(d.escapePrefix)+1, len(line))
+			continue
 		}
 		if d.escape && line[j] == '\\' {
 			if j+1 == len(line) {

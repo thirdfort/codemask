@@ -283,6 +283,8 @@ output.
   `R"(…)"` holding a quote could put the text after that quote in code. `.h` headers are read
   the same way. Groovy `build.gradle` files have no lexer and go as counts; `.gradle.kts` is
   Kotlin.
+- **Java's `\u` escapes.** Java reads `\u0022` as a quote before it reads strings, so a Java
+  file with a `\u` escape of a quote, slash, star, backslash or line break goes as counts.
 - **Languages not in the table are sent as counts.** Adding one is usually a `langConfig`.
 
 ## Contributing
