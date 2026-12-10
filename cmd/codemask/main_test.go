@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/thirdfort/codemask"
+	"github.com/thirdfort/codemask/examples"
 )
 
 func TestStdin(t *testing.T) {
@@ -28,8 +29,8 @@ func TestDemo(t *testing.T) {
 	if err := run([]string{"demo"}, nil, &out); err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(out.String(), "What codemask sends:"); n != 12 {
-		t.Errorf("demo showed %d examples, want 12", n)
+	if n := strings.Count(out.String(), "What codemask sends:"); n != len(examples.All) {
+		t.Errorf("demo showed %d examples, want %d", n, len(examples.All))
 	}
 	if err := run([]string{"demo", "nope"}, nil, &out); err == nil {
 		t.Error("want an error for an unknown example")
