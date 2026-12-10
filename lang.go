@@ -74,6 +74,51 @@ var jsonConfig = &langConfig{strings: []strDelim{dq}}
 
 var goModConfig = &langConfig{lineComments: slashes, strings: []strDelim{dq}}
 
+var javaConfig = &langConfig{
+	lineComments:  slashes,
+	blockComments: cBlock,
+	strings:       []strDelim{{open: `"""`, close: `"""`, escape: true, multiline: true}, dq, sq},
+}
+
+// backtick is Kotlin's and Swift's quoted identifier, as in fun `returns the
+// user`(). It can hold prose, so it is masked like a string.
+var backtick = strDelim{open: "`", close: "`"}
+
+var kotlinConfig = &langConfig{
+	lineComments:  slashes,
+	blockComments: cBlock,
+	strings: []strDelim{
+		{open: `"""`, close: `"""`, multiline: true, interp: []string{"${"}},
+		{open: `"`, close: `"`, escape: true, interp: []string{"${"}},
+		sq, backtick,
+	},
+	nestedComments: true,
+}
+
+// swiftConfig covers Swift's interpolation, \(x), which ends at its ), and its
+// raw strings, #"…"# and ##"…"##, whose interpolation is \#(x). A regex
+// literal, /…/ or #/…/#, is masked as a literal.
+var swiftConfig = &langConfig{
+	lineComments:  slashes,
+	blockComments: cBlock,
+	strings: []strDelim{
+		{open: `##"""`, close: `"""##`, multiline: true, interp: []string{`\##(`}, interpParen: true},
+		{open: `#"""`, close: `"""#`, multiline: true, interp: []string{`\#(`}, interpParen: true},
+		{open: `"""`, close: `"""`, escape: true, multiline: true, interp: []string{`\(`}, interpParen: true},
+		{open: `##"`, close: `"##`, interp: []string{`\##(`}, interpParen: true},
+		{open: `#"`, close: `"#`, interp: []string{`\#(`}, interpParen: true},
+		{open: `"`, close: `"`, escape: true, interp: []string{`\(`}, interpParen: true},
+		{open: `#/`, close: `/#`},
+		backtick,
+	},
+	jsRegex:        true,
+	nestedComments: true,
+}
+
+// objcConfig is Objective-C, and C, whose headers share .h: @"…" is a string
+// after the @.
+var objcConfig = &langConfig{lineComments: slashes, blockComments: cBlock, strings: []strDelim{dq, sq}}
+
 func clikeLang(name string, cfg *langConfig, stateless bool) *language {
 	return &language{name: name, stateless: stateless, newLexer: func() lexer { return newClike(cfg) }}
 }
@@ -98,6 +143,13 @@ var languages = map[string]*language{
 	".less":   clikeLang("scss", scssConfig, false),
 	".proto":  clikeLang("proto", protoConfig, false),
 	".json":   clikeLang("json", jsonConfig, true),
+	".java":   clikeLang("java", javaConfig, false),
+	".kt":     clikeLang("kotlin", kotlinConfig, false),
+	".kts":    clikeLang("kotlin", kotlinConfig, false),
+	".swift":  clikeLang("swift", swiftConfig, false),
+	".m":      clikeLang("objc", objcConfig, false),
+	".mm":     clikeLang("objc", objcConfig, false),
+	".h":      clikeLang("objc", objcConfig, false),
 	".yaml":   {name: "yaml", newLexer: func() lexer { return newYAML() }},
 	".yml":    {name: "yaml", newLexer: func() lexer { return newYAML() }},
 	".sh":     {name: "shell", newLexer: func() lexer { return newShell(false) }},
