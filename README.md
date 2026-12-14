@@ -142,6 +142,7 @@ kind of change it is.
 | Terraform/HCL | Block types and labels (`resource "google_secret_manager_secret" "x"`), attributes, references | String values, heredocs, comments |
 | YAML | Keys, indentation, dashes, booleans, nulls, small numbers, versions (`v1.4.2`), quantities (`512Mi`) | Every other value, block scalars, keys with spaces, comments |
 | Shell, Dockerfile | Command names, flags, keywords, operators, variable names | Arguments, flag values, strings, heredocs, `${…}` expressions, comments |
+| Swift, Kotlin, Java, Objective-C | Keywords, identifiers, operators, numbers under 6 digits, `@` before an Objective-C string | Strings with their `\(…)` and `${…}` interpolation, raw and multi-line strings, Java text blocks, chars, comments (nested ones too), regex literals, backtick-quoted names, long numbers |
 | JSON | Punctuation | Every string |
 | go.mod | Module paths and versions | Comments |
 
@@ -278,6 +279,12 @@ output.
   every argument. A misread costs signal, not data.
 - **One placeholder per line.** A string that spans lines becomes one `<str>` per line, so line
   counts are visible.
+- **Objective-C++ raw strings are not lexed.** `.mm` files are read as Objective-C, so a C++
+  `R"(…)"` holding a quote could put the text after that quote in code. `.h` headers are read
+  the same way. Groovy `build.gradle` files have no lexer and go as counts; `.gradle.kts` is
+  Kotlin.
+- **Java's `\u` escapes.** Java reads `\u0022` as a quote before it reads strings, so a Java
+  file with a `\u` escape of a quote, slash, star, backslash or line break goes as counts.
 - **Languages not in the table are sent as counts.** Adding one is usually a `langConfig`.
 
 ## Contributing

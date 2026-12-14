@@ -1,0 +1,43 @@
+--- a/android/app/src/main/java/com/thirdfort/onboarding/WelcomeScreen.kt
++++ b/android/app/src/main/java/com/thirdfort/onboarding/WelcomeScreen.kt
+# masked kotlin · code changed, literals changed, comments changed
+@@ -1,6 +1,16 @@
+ package com.thirdfort.onboarding
+ 
++/*<comment>*/
+ @Composable
+ fun WelcomeScreen(user: User) {
+-    Text(text = "<str>")
++    Column {
++        Text(text = "<str>")
++        Text(text = """
++<str>
++<str>
++<str>""".trimIndent())
++    }
+ }
++
++@Test
++fun `<str>`() {}
+--- a/ios/Onboarding/WelcomeView.swift
++++ b/ios/Onboarding/WelcomeView.swift
+# masked swift · code changed, literals changed, comments changed
+@@ -1,9 +1,17 @@
+ import SwiftUI
+ 
++/*<comment>*/
+ struct WelcomeView: View {
+     let user: User
+ 
+     var body: some View {
+-        Text("<str>")
++        VStack {
++            Text("<str>")
++            Text(#"<str>"#)
++            Text("""
++<str>
++<str>
++<str>""")
++        }
+     }
+ }

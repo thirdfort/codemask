@@ -108,4 +108,11 @@ var All = []Example{
 			"a lockfile and goes as counts. Both paths are tagged, so a consumer can tell a " +
 			"dependency bump from the tags alone.",
 	},
+	{
+		Name:  "13-mobile-native",
+		Title: "Swift and Kotlin",
+		Description: "Swift's \\(…) interpolation ends at its ), raw strings #\"…\"# and multi-line " +
+			"strings are one literal each, and Swift and Kotlin block comments nest. A Kotlin " +
+			"test named in backticks is prose, so it is masked like a string.",
+	},
 }

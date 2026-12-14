@@ -1,0 +1,45 @@
+diff --git a/android/app/src/main/java/com/thirdfort/onboarding/WelcomeScreen.kt b/android/app/src/main/java/com/thirdfort/onboarding/WelcomeScreen.kt
+index 56a2f14..8b28aca 100644
+--- a/android/app/src/main/java/com/thirdfort/onboarding/WelcomeScreen.kt
++++ b/android/app/src/main/java/com/thirdfort/onboarding/WelcomeScreen.kt
+@@ -1,6 +1,16 @@
+ package com.thirdfort.onboarding
+ 
++/* Shown after sign-in. /* Copy agreed with Jane Okafor */ */
+ @Composable
+ fun WelcomeScreen(user: User) {
+-    Text(text = "Welcome back")
++    Column {
++        Text(text = "Welcome back, ${user.firstName.ifEmpty { "Jane" }}")
++        Text(text = """
++            Call us on 07700 900123
++            if ${user.phone ?: "this"} isn't you.
++        """.trimIndent())
++    }
+ }
++
++@Test
++fun `greets Jane Okafor by name`() {}
+diff --git a/ios/Onboarding/WelcomeView.swift b/ios/Onboarding/WelcomeView.swift
+index 98b6902..ba87988 100644
+--- a/ios/Onboarding/WelcomeView.swift
++++ b/ios/Onboarding/WelcomeView.swift
+@@ -1,9 +1,17 @@
+ import SwiftUI
+ 
++/* Shown after sign-in. /* Copy agreed with Jane Okafor */ */
+ struct WelcomeView: View {
+     let user: User
+ 
+     var body: some View {
+-        Text("Welcome back")
++        VStack {
++            Text("Welcome back, \(user.firstName.isEmpty ? "Jane" : user.firstName)")
++            Text(#"Support: "help@example.com""#)
++            Text("""
++                Call us on 07700 900123
++                if \(user.phone ?? "this") isn't you.
++                """)
++        }
+     }
+ }
